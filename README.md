@@ -1,66 +1,63 @@
 # 🌍 Global Event Monitor
 
-O **Global Event Monitor** é uma plataforma avançada e interoperável de monitoramento de crises e desastres naturais globais e nacionais em tempo quase real. O sistema consolida dados de múltiplas redes de monitoramento espacial e sismográfico, exibindo-os em um mapa interativo premium com suporte a polígonos de impacto e uma central de comando para gerenciamento de emergências.
+Este é um projeto pessoal desenvolvido como **hobby e teste**, com o objetivo de estudar a integração de APIs públicas de desastres naturais, persistência local de dados com SQLite, controle de concorrência com multithreading em Python e visualização cartográfica interativa. O sistema está **em desenvolvimento** e serve como um protótipo para consolidação e acompanhamento básico de eventos globais e nacionais em um único mapa.
 
 ---
 
-## 📸 Interface do Dashboard
+## 📸 Interface do Dashboard (Protótipo)
 
 ![Painel do Global Event Monitor](dashboard.png)
 
 ---
 
-## 🚀 Principais Funcionalidades
+## 🚀 Funcionalidades Implementadas
 
-### 1. Ingestão de Dados Multitópicos (Sem Autenticação)
-O backend consome continuamente endpoints públicos das principais agências científicas do mundo:
-*   **USGS (Earthquakes):** Terremotos mundiais com filtros de magnitude.
-*   **NASA EONET:** Eventos ativos de incêndios florestais e tempestades severas.
-*   **GDACS (ONU/Comissão Europeia):** Inundações, secas, ciclones e alertas de ajuda humanitária.
-*   **INPE BDQueimadas:** Focos de calor ativos em tempo quase real no território brasileiro.
-*   **USGS Volcano Hazards:** Alertas e status de atividade de vulcões ativos.
-*   **NOAA Space Weather:** Tempestades geomagnéticas e monitoramento de clima espacial.
+### 1. Ingestão de Dados de Múltiplas Fontes (Sem Autenticação)
+O backend realiza buscas periódicas em APIs públicas e gratuitas:
+*   **USGS (Earthquakes):** Registro de sismos mundiais recentes.
+*   **NASA EONET:** Focos de incêndios ativos e tempestades.
+*   **GDACS (ONU/Comissão Europeia):** Alertas de inundações, secas e ciclones.
+*   **INPE BDQueimadas:** Deteção de focos de calor ativos no território brasileiro.
+*   **USGS Volcano Hazards:** Status e nível de alerta de vulcões ativos.
+*   **NOAA Space Weather:** Dados simples sobre tempestades geomagnéticas.
 
-### 2. Sala de Crise (HUD de Operações)
-Um painel flutuante retrátil integrado diretamente sobre a área cartográfica que atua como central de emergência:
-*   **Indicador de Ameaça Global:** Calcula dinamicamente o status de alerta global (*Estável*, *Atenção* ou *Crítico*) com base na quantidade de incidentes severos ativos.
-*   **Contadores de Severidade:** Separação quantitativa rápida de sismos críticos, focos de incêndio extremos (FRP >= 100 MW) e outros perigos.
-*   **Mini-feed de Alertas Recentes:** Permite focalização e zoom instantâneo (`setView`) no mapa Leaflet para qualquer área sob crise em andamento.
+### 2. Painel "Sala de Crise" (HUD do Mapa)
+Um menu retrátil posicionado sobre o mapa que centraliza informações de incidentes críticos:
+*   **Indicador de Status:** Classifica o nível de atenção geral em *Estável*, *Atenção* ou *Crítico* com base no volume de eventos graves no banco.
+*   **Contadores de Eventos:** Exibição rápida de sismos fortes, focos de calor intensos (FRP >= 100 MW) e outros alertas.
+*   **Focalização Rápida:** Lista de eventos urgentes com botão para centralizar e dar zoom no mapa automaticamente no ponto do evento.
 
-### 3. Cartografia Avançada com Polígonos de Impacto
-*   **Polígonos do GDACS:** Para ciclones, tempestades e inundações severas, o sistema consome a API de geometria do GDACS para desenhar a trajetória do vento e áreas inundadas reais no mapa.
-*   **Buffers de Risco Virtuais:** Adiciona círculos pulsantes de raio de perigo correspondentes à magnitude de sismos ou incêndios críticos (ex: buffers proporcionais à magnitude de terremotos).
+### 3. Desenho de Polígonos de Impacto e Áreas de Risco
+*   **Polígonos GDACS:** Para tempestades e cheias severas, o mapa tenta desenhar a geometria da área sob risco retornada pela API do GDACS.
+*   **Círculos de Impacto Estimados:** Adiciona uma área de aviso pontilhada ao redor de sismos de alta magnitude ou vulcões ativos para estimar visualmente o raio de influência.
 
-### 4. Filtros Combinados de Categoria e Severidade
-*   **Filtros de Categoria:** chips rápidos para isolar Terremotos, Enchentes, Incêndios, Tempestades, Vulcões e Secas.
-*   **Filtros de Nível:**
-    *   *Todos:* Exibe a totalidade dos eventos ingeridos.
-    *   *Médio/Grave:* Filtra eventos de impacto intermediário (ex: sismos M >= 4.5, focos de calor com FRP >= 30 MW, ou desastres climáticos do GDACS).
-    *   *Crítico:* Isola estritamente desastres classificados como críticos.
+### 4. Filtros Combinados
+*   **Por Categoria:** Filtros rápidos para alternar entre Sismos, Enchentes, Incêndios, Tempestades, Vulcões e Secas.
+*   **Por Severidade:** Opções para listar tudo (Todos), filtrar apenas eventos com relevância moderada/alta (Médio/Grave) ou isolar estritamente alertas críticos (Crítico).
 
-### 5. Histórico e Projeção Autoregressiva (Forecasting)
-*   **Gráfico Temporal (Chart.js):** Linha do tempo que exibe o histórico de incidentes por hora nas últimas 24 horas de forma segregada.
-*   **Tendência Futura:** Um modelo de regressão linear calcula automaticamente a tendência de crescimento/queda de eventos nas próximas 3 horas caso um limiar de atividade seja ultrapassado.
+### 5. Histórico e Projeção Simples
+*   **Gráfico Temporal (Chart.js):** Quantidade de eventos nas últimas 24 horas.
+*   **Cálculo de Tendência:** Utiliza regressão linear simples para projetar a tendência estatística nas próximas 3 horas (calculada apenas se houver picos de incidentes).
 
-### 6. Exportação de Relatórios
-*   Downloads imediatos em formato **CSV** e **JSON** dos dados atualmente filtrados na tela, permitindo que analistas e equipes de Defesa Civil manipulem as informações em ferramentas externas (como Microsoft Excel, Python, R ou QGIS).
+### 6. Exportação de Dados
+*   Opção para exportar os dados atualmente filtrados na tela em formatos **CSV** ou **JSON**, permitindo testes e análises em planilhas ou outras ferramentas locais.
 
 ---
 
-## 🛠️ Arquitetura do Projeto
+## 🛠️ Tecnologias Utilizadas
 
-*   **Backend (Python + Flask):** Servidor REST leve que inicializa um thread em segundo plano (`threading`) para coleta periódica das APIs sem bloquear a navegação do usuário.
-*   **Banco de Dados (SQLite):** Banco local (`events.db`) com deduplicação de registros e índices temporais para otimização de consultas de histórico.
-*   **Frontend (HTML5, Vanilla CSS, JS):** Interface responsiva estilizada com efeitos de *glassmorphism* e neon.
-    *   **Leaflet.js:** Renderização do mapa e polígonos.
-    *   **Chart.js:** Gráfico do histórico e tendência futura.
+*   **Backend:** Python 3 + Flask (com a biblioteca padrão `threading` para rodar o monitor de background sem travar o servidor).
+*   **Banco de Dados:** SQLite (`events.db`), estruturado localmente com deduplicação de registros por chave primária única.
+*   **Frontend:** HTML5, CSS Vanilla (estilo tema escuro simplificado) e Javascript puro.
+    *   **Leaflet.js:** Exibição do mapa e marcações.
+    *   **Chart.js:** Gráfico do histórico e linha de tendência.
 
 ---
 
 ## 📦 Como Executar
 
 ### Pré-requisitos
-Certifique-se de ter o Python 3 instalado em sua máquina.
+Ter o Python 3 instalado em seu computador.
 
 ### Passo 1: Clonar o Repositório
 ```bash
@@ -69,26 +66,25 @@ cd Global-Event-Monitor
 ```
 
 ### Passo 2: Instalar Dependências
-O projeto utiliza apenas a biblioteca `requests` para requisições HTTP e `Flask` para o servidor web:
+Instale o Flask e a biblioteca de requisições HTTP:
 ```bash
 pip install flask requests
 ```
 
-### Passo 3: Iniciar o Servidor
-Execute o arquivo principal do servidor:
+### Passo 3: Iniciar a Aplicação
+Rode o script do servidor:
 ```bash
 python app.py
 ```
 
-### Passo 4: Acessar a Interface
-Abra seu navegador de preferência e acesse:
+### Passo 4: Abrir no Navegador
+Acesse:
 ```
 http://127.0.0.1:5000/
 ```
-*(O monitor de background começará a coletar dados automaticamente na primeira execução e a cada 5 minutos).*
+*(O script em background roda automaticamente a primeira coleta ao iniciar e repete a busca a cada 5 minutos).*
 
 ---
 
 ## 📄 Licença
-
-Este projeto está licenciado sob a licença MIT. Consulte o arquivo `LICENSE` para obter mais detalhes.
+Licença MIT. Consulte o arquivo `LICENSE` para mais detalhes.
