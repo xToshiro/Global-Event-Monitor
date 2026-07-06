@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de Eventos Globais</title>
+    
+    <!-- Google Fonts: Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet.js CSS (para o mapa) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+          
+    <!-- FontAwesome para ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="brand-group">
+                <div class="logo-area">
+                    <i class="fa-solid fa-earth-americas neon-pulse"></i>
+                    <h1>Global Event Monitor</h1>
+                </div>
+                <!-- Live Clock Widget -->
+                <div class="header-clock">
+                    <i class="fa-regular fa-clock"></i>
+                    <div class="clock-details">
+                        <span id="live-time" class="time-digit">00:00:00</span>
+                        <span id="live-date" class="date-digit">domingo, 5 jul</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="controls-area">
+                <div class="status-indicator">
+                    <span id="last-updated" class="last-updated-text">Atualizando...</span>
+                    <span class="status-pulse-dot"></span>
+                </div>
+                <div class="interval-selector">
+                    <label for="interval-select"><i class="fa-solid fa-hourglass-half"></i> Sincronizar:</label>
+                    <select id="interval-select" class="select-input">
+                        <option value="30000">30s</option>
+                        <option value="60000" selected>1 min (Sug.)</option>
+                        <option value="300000">5 min</option>
+                        <option value="600000">10 min</option>
+                        <option value="manual">Manual</option>
+                    </select>
+                </div>
+                <button id="refresh-btn" class="btn btn-primary" title="Buscar novos dados agora">
+                    <i class="fa-solid fa-rotate"></i> Atualizar
+                </button>
+                <button id="settings-btn" class="btn btn-secondary" title="Configurar Fontes de Dados">
+                    <i class="fa-solid fa-gears"></i> Fontes
+                </button>
+            </div>
+        </header>
+
+        <!-- Critical Alert Banner -->
+        <div id="critical-alert-banner" class="critical-banner hidden">
+            <div class="banner-content">
+                <i class="fa-solid fa-triangle-exclamation fa-flash-alert"></i>
+                <span id="critical-banner-text"><strong>ALERTA CRÍTICO:</strong> Desastre severo detectado!</span>
+            </div>
+            <div class="banner-actions">
+                <button id="silence-alerts-btn" class="btn btn-danger-alert">
+                    <i class="fa-solid fa-volume-xmark"></i> Silenciar Alertas
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Dashboard Area (Map + Feed) -->
+        <main class="dashboard-body">
+            <!-- Map Container -->
+            <section class="map-section glass-panel">
+                <div id="map"></div>
+                
+                <!-- Crisis Operations HUD (Posicionado absolutamente sobre o mapa) -->
+                <div id="crisis-hud" class="crisis-hud-panel collapsed">
+                    <div class="hud-header" id="crisis-hud-header">
+                        <div class="hud-title">
+                            <i class="fa-solid fa-shield-halved neon-pulse-icon"></i>
+                            <span>Sala de Crise</span>
+                        </div>
+                        <div class="hud-actions">
+                            <button id="toggle-hud-btn" class="hud-mini-btn" title="Expandir / Minimizar">
+                                <i class="fa-solid fa-chevron-up"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="hud-body">
+                        <!-- Threat Level Status -->
+                        <div class="hud-threat-status">
+                            <span class="threat-label">Ameaça Global:</span>
+                            <span id="hud-threat-level" class="threat-badge status-stable">Estável</span>
+                        </div>
+                        
+                        <!-- Quick stats grid -->
+                        <div class="hud-stats-grid">
+                            <div class="hud-stat-item">
+                                <span class="hud-stat-num" id="hud-critical-count">0</span>
+                                <span class="hud-stat-lbl">Sismos Críticos</span>
+                            </div>
+                            <div class="hud-stat-item">
+                                <span class="hud-stat-num" id="hud-fire-count">0</span>
+                                <span class="hud-stat-lbl">Focos FRP 100+</span>
+                            </div>
+                            <div class="hud-stat-item">
+                                <span class="hud-stat-num" id="hud-weather-count">0</span>
+                                <span class="hud-stat-lbl">Outros Severos</span>
+                            </div>
+                        </div>
+
+                        <!-- Export tools -->
+                        <div class="hud-section-title">
+                            <i class="fa-solid fa-file-export"></i> Exportar Dados Ativos
+                        </div>
+                        <div class="hud-export-buttons">
+                            <button id="export-csv-btn" class="btn btn-hud-action" title="Exportar dados visíveis para CSV">
+                                <i class="fa-solid fa-file-csv"></i> CSV
+                            </button>
+                            <button id="export-json-btn" class="btn btn-hud-action" title="Exportar dados visíveis para JSON">
+                                <i class="fa-solid fa-file-code"></i> JSON
+                            </button>
+                        </div>
+
+                        <!-- Active Alerts Mini-feed -->
+                        <div class="hud-section-title">
+                            <i class="fa-solid fa-bullhorn"></i> Alertas Críticos Ativos (<span id="hud-alert-count">0</span>)
+                        </div>
+                        <div id="hud-alerts-list" class="hud-alerts-list">
+                            <div class="hud-placeholder">Nenhum alerta crítico ativo.</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Sidebar Feed -->
+            <aside class="sidebar-section glass-panel">
+                <div class="sidebar-header">
+                    <h2><i class="fa-solid fa-list-ul"></i> Feed de Eventos</h2>
+                    <span class="pulse-indicator">● Live</span>
+                </div>
+
+                <!-- Os contadores rápidos foram movidos para a área do gráfico de linhas -->
+                
+                <div class="feed-filters">
+                    <button class="filter-chip active" data-category="all">Todos</button>
+                    <button class="filter-chip" data-category="earthquake">Terremotos</button>
+                    <button class="filter-chip" data-category="flood">Enchentes</button>
+                    <button class="filter-chip" data-category="wildfire">Incêndios</button>
+                    <button class="filter-chip" data-category="storm">Tempestades</button>
+                    <button class="filter-chip" data-category="volcano">Vulcões</button>
+                    <button class="filter-chip" data-category="drought">Secas</button>
+                </div>
+                
+                <!-- Severity Filter Chips -->
+                <div class="feed-filters severity-filters" style="margin-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.05); padding-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <span style="font-size: 0.75rem; color: var(--text-secondary); margin-right: 4px; font-weight: 500;"><i class="fa-solid fa-triangle-exclamation"></i> Nível:</span>
+                    <button class="severity-chip active" data-severity="all">Todos</button>
+                    <button class="severity-chip" data-severity="medium">Médio/Grave</button>
+                    <button class="severity-chip" data-severity="critical">Crítico</button>
+                </div>
+                
+                <div id="events-feed" class="feed-list">
+                    <!-- Cards de eventos inseridos dinamicamente por JS -->
+                    <div class="feed-placeholder">
+                        <i class="fa-solid fa-circle-notch fa-spin"></i>
+                        <p>Carregando eventos globais...</p>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- Bottom Chart Area -->
+        <footer class="chart-section glass-panel">
+            <div class="chart-header">
+                <div class="chart-title-group">
+                    <h3><i class="fa-solid fa-chart-line"></i> Histórico de Eventos por Hora</h3>
+                    <p class="chart-subtitle">Últimas 24 horas & projeção de tendências</p>
+                </div>
+                
+                <!-- Contadores rápidos integrados na área do gráfico -->
+                <div class="chart-stats-overview">
+                    <div class="chart-stat-card" title="Total de eventos exibidos no filtro atual">
+                        <span class="chart-stat-label">Total:</span>
+                        <span class="chart-stat-value" id="total-events-count">0</span>
+                    </div>
+                    <div class="chart-stat-card" title="Total de terremotos exibidos no filtro atual">
+                        <span class="chart-stat-label">Sismos:</span>
+                        <span class="chart-stat-value" id="eq-count">0</span>
+                    </div>
+                    <div class="chart-stat-card" title="Total de outros desastres exibidos no filtro atual">
+                        <span class="chart-stat-label">Outros:</span>
+                        <span class="chart-stat-value" id="other-count">0</span>
+                    </div>
+                </div>
+
+                <div id="forecast-status-badge" class="forecast-badge status-inactive">
+                    Previsão Inativa
+                </div>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="eventsChart"></canvas>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal-overlay hidden">
+        <div class="modal-content glass-panel">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-gears"></i> Configurar Fontes de Dados</h3>
+                <button id="close-settings-btn" class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 16px; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4;">
+                    Selecione quais APIs deseja exibir no painel. O monitor de background continuará salvando o histórico de todas elas para recuperação instantânea.
+                </p>
+                <div class="settings-checkboxes">
+                    <label class="setting-checkbox-label">
+                        <input type="checkbox" id="api-usgs" value="USGS">
+                        <span class="custom-checkbox"></span>
+                        <div class="api-info">
+                            <strong>Terremotos (USGS)</strong>
+                            <span>Terremotos mundiais em tempo real</span>
+                        </div>
+                    </label>
+                    <label class="setting-checkbox-label">
+                        <input type="checkbox" id="api-nasa" value="NASA_EONET">
+                        <span class="custom-checkbox"></span>
+                        <div class="api-info">
+                            <strong>NASA EONET</strong>
+                            <span>Incêndios ativos e tempestades extremas</span>
+                        </div>
+                    </label>
+                    <label class="setting-checkbox-label">
+                        <input type="checkbox" id="api-gdacs" value="GDACS">
+                        <span class="custom-checkbox"></span>
+                        <div class="api-info">
+                            <strong>GDACS (Comissão Europeia/ONU)</strong>
+                            <span>Inundações, secas e ciclones humanitários</span>
+                        </div>
+                    </label>
+                    <label class="setting-checkbox-label">
+                        <input type="checkbox" id="api-noaa" value="NOAA_SPACE_WEATHER">
+                        <span class="custom-checkbox"></span>
+                        <div class="api-info">
+                            <strong>Clima Espacial (NOAA)</strong>
+                            <span>Tempestades geomagnéticas ativas (Auroras)</span>
+                        </div>
+                    </label>
+                    <label class="setting-checkbox-label">
+                        <input type="checkbox" id="api-volcano" value="USGS_VOLCANO">
+                        <span class="custom-checkbox"></span>
+                        <div class="api-info">
+                            <strong>Vulcões Ativos (USGS)</strong>
+                            <span>Alertas vulcânicos elevados (Watch/Warning)</span>
+                        </div>
+                    </label>
+                    <label class="setting-checkbox-label">
+                        <input type="checkbox" id="api-inpe" value="INPE_QUEIMADAS">
+                        <span class="custom-checkbox"></span>
+                        <div class="api-info">
+                            <strong>Queimadas no Brasil (INPE)</strong>
+                            <span>Focos de calor ativos em tempo quase real</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="save-settings-btn" class="btn btn-primary" style="width: 100%; justify-content: center;">
+                    Salvar Fontes
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- O HUD de Crise foi movido para dentro de .map-section para evitar sobreposição -->
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Leaflet.js JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+            
+    <!-- Chart.js JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Custom Application JS -->
+    <script src="app.js"></script>
+</body>
+</html>
