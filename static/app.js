@@ -51,6 +51,57 @@ document.addEventListener("DOMContentLoaded", () => {
     setInterval(updateLiveClock, 1000);
 
     // ==========================================================================
+    // 0.1 Cálculo de Escala de Impacto e Raio de Ameaça (Evita falsos alertas)
+    // ==========================================================================
+    function getEventImpactScale(event) {
+        let radius = 0; // em km
+        let scale = "Local";
+        let weight = 1;
+
+        if (event.category === 'earthquake') {
+            const mag = parseFloat(event.magnitude) || 0;
+            // O raio cresce exponencialmente com a magnitude
+            radius = Math.max(10, Math.pow(10, (mag - 4.5) * 0.75) * 10);
+            if (mag >= 7.5) {
+                scale = "Global";
+                weight = 15;
+            } else if (mag >= 6.0) {
+                scale = "Regional";
+                weight = 5;
+            } else {
+                scale = "Local";
+                weight = 1;
+            }
+        } else if (event.category === 'wildfire') {
+            radius = 5; // Focos de incêndio são locais (5 km de impacto direto)
+            scale = "Local";
+            weight = 0.2; // Peso mínimo de ameaça geral
+        } else if (event.category === 'volcano') {
+            radius = 40; // 40 km
+            scale = "Regional";
+            weight = 4;
+        } else if (event.category === 'storm') {
+            radius = 150; // 150 km
+            scale = "Regional";
+            weight = 7;
+        } else if (event.category === 'flood') {
+            radius = 80; // 80 km
+            scale = "Regional";
+            weight = 5;
+        } else if (event.category === 'space_weather') {
+            radius = 0; // Global (sem representação geográfica única)
+            scale = "Global";
+            weight = 15; // Afeta satélites e comunicações globalmente
+        } else {
+            radius = 15;
+            scale = "Local";
+            weight = 1;
+        }
+
+        return { radius: Math.round(radius), scale, weight };
+    }
+
+    // ==========================================================================
     // 1. Toast Notifications System
     // ==========================================================================
     function showToast(message, type = 'success') {
@@ -298,6 +349,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // Popup descritivo completo
             const eventTimeLocal = new Date(event.event_time).toLocaleString();
+            const impact = getEventImpactScale(event);
             let popupContent = `
                 <div style="font-family: 'Outfit', sans-serif; width: 220px;">
                     <h4 style="margin: 0 0 4px 0; color: ${color}; font-size: 0.95rem; font-weight: 700; text-transform: uppercase;">
@@ -308,6 +360,9 @@ document.addEventListener("DOMContentLoaded", () => {
                         ${event.summary || 'Sem resumo disponível.'}
                     </p>
                     <hr style="border: 0; border-top: 1px solid rgba(255,255,255,0.1); margin: 6px 0;">
+                    <p style="margin: 3px 0; font-size: 0.72rem; color: #cbd5e1;">
+                        <i class="fa-solid fa-expand"></i> Escala: <strong>${impact.scale}</strong> ${impact.radius > 0 ? `(${impact.radius} km)` : ''}
+                    </p>
                     <p style="margin: 3px 0; font-size: 0.72rem; color: #94a3b8;">
                         <i class="fa-regular fa-clock"></i> ${eventTimeLocal}
                     </p>
@@ -350,16 +405,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 } catch (pe) {
                     console.error("Erro ao desenhar polígono GeoJSON:", pe);
                 }
-            } else if (isCritical && state.polygonLayersGroup) {
-                // Desenha círculo de impacto virtual para outros eventos críticos sem polígono real
-                let radiusInMeters = 0;
-                if (event.category === 'earthquake' && event.magnitude) {
-                    radiusInMeters = Math.max(50, event.magnitude * 25) * 1000;
-                } else if (event.category === 'wildfire') {
-                    radiusInMeters = 15000; // 15 km
-                } else if (event.category === 'volcano') {
-                    radiusInMeters = 40000; // 40 km
-                }
+            } else if (isCritical) {
+                // Desenha buffer circular baseado na escala de impacto
+                const impact = getEventImpactScale(event);
+                const radiusInMeters = impact.radius * 1000;
                 
                 if (radiusInMeters > 0) {
                     const bufferCircle = L.circle([event.latitude, event.longitude], {
@@ -417,6 +466,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 badgeHtml += `<span class="event-magnitude" style="color: #ff5500; background: rgba(255, 85, 0, 0.1); margin-left: 6px;">FRP ${event.magnitude.toFixed(0)}</span>`;
             }
 
+            const impact = getEventImpactScale(event);
             card.innerHTML = `
                 <div class="event-card-header">
                     <div class="header-left">
@@ -427,13 +477,18 @@ document.addEventListener("DOMContentLoaded", () => {
                 </div>
                 <div class="event-title">${event.title}</div>
                 <div class="event-summary">${event.summary || 'Sem resumo disponível.'}</div>
-                <div class="event-card-footer">
-                    <span class="event-location">
-                        <i class="fa-solid fa-location-dot"></i> Lat: ${event.latitude.toFixed(2)}, Lon: ${event.longitude.toFixed(2)}
-                    </span>
-                    <div style="display: flex; align-items: center;">
-                        ${badgeHtml}
+                <div class="event-card-footer" style="align-items: flex-start; flex-direction: column; gap: 4px;">
+                    <div style="display: flex; justify-content: space-between; width: 100%; align-items: center;">
+                        <span class="event-location">
+                            <i class="fa-solid fa-location-dot"></i> Lat: ${event.latitude.toFixed(2)}, Lon: ${event.longitude.toFixed(2)}
+                        </span>
+                        <div style="display: flex; align-items: center;">
+                            ${badgeHtml}
+                        </div>
                     </div>
+                    <span style="font-size: 0.72rem; color: var(--text-muted); display: flex; align-items: center; gap: 4px;">
+                        <i class="fa-solid fa-circle-nodes"></i> Escala: <strong>${impact.scale}</strong> ${impact.radius > 0 ? `(${impact.radius} km)` : ''}
+                    </span>
                 </div>
             `;
 
@@ -730,14 +785,20 @@ document.addEventListener("DOMContentLoaded", () => {
         const alertCountEl = document.getElementById("hud-alert-count");
         if (alertCountEl) alertCountEl.textContent = totalCritical;
 
-        // Define o nível de ameaça global
+        // Define o nível de ameaça ponderado para evitar falsos alertas (focos de incêndio locais)
+        let totalThreatWeight = 0;
+        criticalEvents.forEach(e => {
+            const impact = getEventImpactScale(e);
+            totalThreatWeight += impact.weight;
+        });
+
         const threatLevelEl = document.getElementById("hud-threat-level");
         if (threatLevelEl) {
             threatLevelEl.className = "threat-badge"; // limpa classes
-            if (totalCritical === 0) {
+            if (totalThreatWeight < 1.5) {
                 threatLevelEl.textContent = "Estável";
                 threatLevelEl.classList.add("status-stable");
-            } else if (totalCritical <= 3) {
+            } else if (totalThreatWeight <= 7.0) {
                 threatLevelEl.textContent = "Atenção";
                 threatLevelEl.classList.add("status-warning");
             } else {
@@ -770,10 +831,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     const row = document.createElement("div");
                     row.className = "hud-alert-row";
                     const categoryLabel = getCategoryLabel(e.category);
+                    const impact = getEventImpactScale(e);
                     
                     row.innerHTML = `
-                        <div class="hud-alert-name" title="${e.title}">
-                            <strong>[${categoryLabel}]</strong> ${e.title}
+                        <div class="hud-alert-name" title="${e.title}" style="display: flex; flex-direction: column;">
+                            <span style="font-weight: 600;"><strong>[${categoryLabel}]</strong> ${e.title}</span>
+                            <span style="font-size: 0.65rem; color: #94a3b8;"><i class="fa-solid fa-circle-nodes"></i> Escala: ${impact.scale} ${impact.radius > 0 ? `(${impact.radius} km)` : ''}</span>
                         </div>
                         <div class="hud-alert-zoom">
                             <span>Focar</span> <i class="fa-solid fa-expand"></i>
