@@ -23,13 +23,14 @@ O backend realiza buscas periódicas em APIs públicas e gratuitas:
 
 ### 2. Painel "Sala de Crise" (HUD do Mapa)
 Um menu retrátil posicionado sobre o mapa que centraliza informações de incidentes críticos:
-*   **Indicador de Status:** Classifica o nível de atenção geral em *Estável*, *Atenção* ou *Crítico* com base no volume de eventos graves no banco.
+*   **Nível de Alerta Ponderado:** Classifica o nível de atenção geral da aplicação em *Estável*, *Atenção* ou *Crítico* usando uma fórmula que pondera o peso real de cada perigo. Focos de incêndio isolados têm peso mínimo (`0.2`), evitando disparar falsos alarmes gerais por eventos puramente locais.
 *   **Contadores de Eventos:** Exibição rápida de sismos fortes, focos de calor intensos (FRP >= 100 MW) e outros alertas.
-*   **Focalização Rápida:** Lista de eventos urgentes com botão para centralizar e dar zoom no mapa automaticamente no ponto do evento.
+*   **Focalização Rápida:** Lista de eventos urgentes com botão para centralizar e dar zoom no mapa automaticamente no ponto do evento, exibindo a escala estimada de impacto diretamente no feed.
 
 ### 3. Desenho de Polígonos de Impacto e Áreas de Risco
-*   **Polígonos GDACS:** Para tempestades e cheias severas, o mapa tenta desenhar a geometria da área sob risco retornada pela API do GDACS.
-*   **Círculos de Impacto Estimados:** Adiciona uma área de aviso pontilhada ao redor de sismos de alta magnitude ou vulcões ativos para estimar visualmente o raio de influência.
+*   **Polígonos GDACS:** Para tempestades e cheias severas, o mapa desenha a geometria da área sob risco retornada pela API do GDACS.
+*   **Áreas de Risco Calculadas (Escala de Impacto):** Cada desastre é classificado em uma escala (**Local**, **Regional** ou **Global**) com raio estimado em quilômetros (ex: foco de calor = `5 km`; tempestade severa = `150 km`). O mapa desenha áreas de aviso circulares pontilhadas de tamanho real baseadas no raio do evento.
+*   **Informações de Escala:** Os raios e escalas são exibidos no feed de cards lateral, nos popups cartográficos e no HUD.
 
 ### 4. Filtros Combinados
 *   **Por Categoria:** Filtros rápidos para alternar entre Sismos, Enchentes, Incêndios, Tempestades, Vulcões e Secas.
