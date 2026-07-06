@@ -1315,7 +1315,12 @@ body {
     font-size: 0.85rem;
     cursor: pointer;
     padding: 2px;
-    transition: color 0.2s, transform 0.3s;
+    transition: color 0.2s;
+}
+
+.hud-mini-btn i {
+    display: inline-block;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .crisis-hud-panel:not(.collapsed) #toggle-hud-btn i {

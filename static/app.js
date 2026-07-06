@@ -713,13 +713,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (toggleHudBtn && crisisHud) {
         const toggleHUD = () => {
             crisisHud.classList.toggle("collapsed");
-            const isCollapsed = crisisHud.classList.contains("collapsed");
-            const icon = toggleHudBtn.querySelector("i");
-            if (isCollapsed) {
-                icon.className = "fa-solid fa-chevron-up";
-            } else {
-                icon.className = "fa-solid fa-chevron-down";
-            }
         };
         toggleHudBtn.addEventListener("click", (e) => {
             e.stopPropagation();
